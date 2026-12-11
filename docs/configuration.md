@@ -115,6 +115,8 @@ Changelog headings can use `## [Unreleased]`, `## [0.3.12]`, `## [0.3.12][0.3.12
 
 Navigation and reports update during archive assembly, including reused versions, before sitemaps are generated. Repeated assembly replaces prior generated sections. Existing version URLs and HTML/Markdown links remain valid.
 
+The published archive includes a root `robots.txt` that points to the site's `sitemap_index.xml`. On a host that serves the docs under a subpath, add the sitemap URL to the host's root `robots.txt`.
+
 ## Tests and extraction
 
 Run these commands from the `docs/` directory of the actions repository.

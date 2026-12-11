@@ -344,6 +344,7 @@ class PortableDocsTests(unittest.TestCase):
         output = self.site(names)
         generate_site(output, names, self.config)
         self.assertIn('https://docs.example.test/project/v0.10.0/index.html', (output / 'index.html').read_text())
+        self.assertEqual((output / 'robots.txt').read_text(), 'Sitemap: https://docs.example.test/project/sitemap_index.xml\n')
         html = (output / '0.2.0/nested/a space.html').read_text()
         self.assertIn('value="0.2.0" selected', html)
         self.assertIn('develop (snapshot)', html)

@@ -177,4 +177,5 @@ def generate_site(output, versions, config, reports=None):
 '''
     (output / "index.html").write_text(index, encoding="utf-8")
     ET.ElementTree(sitemap_index).write(output / "sitemap_index.xml", encoding="utf-8", xml_declaration=True)
+    (output / "robots.txt").write_text(f"Sitemap: {base}/sitemap_index.xml\n", encoding="utf-8")
     return True
