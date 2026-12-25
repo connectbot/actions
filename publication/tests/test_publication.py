@@ -85,6 +85,75 @@ class PublicationTest(unittest.TestCase):
             self.assertEqual(name, path.name)
             self.assertEqual(digest, hashlib.sha256(path.read_bytes()).hexdigest())
 
+    def test_optional_binary_jar_digests(self):
+        binary = p.files_for(self.root, "sshlib", self.version)[0]
+        digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+        for expected in ({}, {"sshlib": digest}, {name: digest for name in p.MODULES}):
+            with self.subTest(expected=expected), patch.dict(os.environ, PUBLICATION_EXPECTED_JAR_SHA256=json.dumps(expected)):
+                p.prepare(self.root, self.version, self.work / "subjects")
+
+    def test_digest_binds_each_binary_even_if_gradle_omits_its_hash(self):
+        hashes = {}
+        for module in p.MODULES:
+            jar = p.files_for(self.root, module, self.version)[0]
+            jar.write_bytes(module.encode())
+            hashes[module] = hashlib.sha256(jar.read_bytes()).hexdigest()
+            path = jar.with_suffix(".module")
+            metadata = json.loads(path.read_text())
+            entry = metadata["variants"][0]["files"][0]
+            entry.pop("sha256")
+            entry["size"] = jar.stat().st_size
+            path.write_text(json.dumps(metadata))
+        with patch.dict(os.environ, PUBLICATION_EXPECTED_JAR_SHA256=json.dumps(hashes)):
+            p.validate(self.root, self.version)
+        swapped = {"protocol": hashes["sshlib"], "sshlib": hashes["protocol"]}
+        with patch.dict(os.environ, PUBLICATION_EXPECTED_JAR_SHA256=json.dumps(swapped)):
+            with self.assertRaisesRegex(ValueError, "JAR SHA-256 mismatch for protocol"):
+                p.validate(self.root, self.version)
+
+    def test_digest_input_is_a_strict_subset_map(self):
+        digest = "a" * 64
+        invalid = ["", "{", "[]", "null", "42", '"{}"', '{"sshlib":"%s","sshlib":"%s"}' % (digest, digest),
+                   json.dumps({"other": digest}), json.dumps({"../sshlib": digest})]
+        invalid += [json.dumps({"sshlib": bad}) for bad in
+                    (None, {}, [digest], True, 42, "", "g" * 64, digest.upper(), digest[:-1], digest + "a", digest + "\n")]
+        for value in invalid:
+            with self.subTest(value=value), patch.dict(os.environ, PUBLICATION_EXPECTED_JAR_SHA256=value):
+                with self.assertRaises(ValueError):
+                    p.expected_jar_hashes()
+
+    def test_jar_mismatch_stops_attestation_and_publication_even_with_matching_metadata(self):
+        for release in (False, True):
+            if release:
+                self.release_context()
+            for changed in p.MODULES:
+                with self.subTest(release=release, changed=changed), patch.dict(
+                        os.environ, PUBLICATION_EXPECTED_JAR_SHA256=json.dumps({changed: "a" * 64})):
+                    self.make_publication()
+                    with self.assertRaisesRegex(ValueError, f"JAR SHA-256 mismatch for {changed}"):
+                        p.prepare(self.root, self.version, self.work / "subjects")
+                    self.assertFalse((self.work / "subjects").exists())
+                    self.make_publication(bundles=True)
+                    with patch.object(p, "run") as run, patch.object(p, "sign") as sign, patch.object(p, "request") as request:
+                        with self.assertRaisesRegex(ValueError, f"JAR SHA-256 mismatch for {changed}"):
+                            p.publish(self.root, self.version)
+                        run.assert_not_called()
+                        sign.assert_not_called()
+                        request.assert_not_called()
+
+    def test_module_verification_uses_only_its_digest_from_valid_full_map(self):
+        self.make_publication(bundles=True)
+        shutil.rmtree(self.root / "protocol")
+        jar = p.files_for(self.root, "sshlib", self.version)[0]
+        hashes = {"protocol": "a" * 64, "sshlib": hashlib.sha256(jar.read_bytes()).hexdigest()}
+        with patch.dict(os.environ, PUBLICATION_EXPECTED_JAR_SHA256=json.dumps(hashes)), \
+                patch.object(p, "run", side_effect=self.verified_result):
+            p.verify(self.root, self.version, module="sshlib")
+        hashes["sshlib"] = "b" * 64
+        with patch.dict(os.environ, PUBLICATION_EXPECTED_JAR_SHA256=json.dumps(hashes)), \
+                self.assertRaisesRegex(ValueError, "JAR SHA-256 mismatch for sshlib"):
+            p.verify(self.root, self.version, module="sshlib")
+
     def test_supports_single_module_from_another_library(self):
         shutil.rmtree(self.root / "protocol")
         with patch.object(p, "MODULES", ("sshlib",)), patch.object(p, "REPOSITORY", "connectbot/another-library"), \

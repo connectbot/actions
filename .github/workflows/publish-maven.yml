@@ -12,6 +12,10 @@ on:
         description: Comma-separated artifact IDs staged under build/publication/
         type: string
         required: true
+      expected_jar_sha256:
+        description: Optional JSON object mapping configured artifact IDs to verified binary JAR SHA-256 digests
+        type: string
+        default: '{}'
       caller_workflow:
         description: Only this source workflow may initiate publication
         type: string
@@ -43,6 +47,7 @@ permissions:
 env:
   PUBLICATION_GROUP: ${{ inputs.maven_group }}
   PUBLICATION_MODULES: ${{ inputs.modules }}
+  PUBLICATION_EXPECTED_JAR_SHA256: ${{ inputs.expected_jar_sha256 }}
   PUBLICATION_CALLER_WORKFLOW: ${{ inputs.caller_workflow }}
   PUBLICATION_TAG_PREFIX: ${{ inputs.tag_prefix }}
 

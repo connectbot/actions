@@ -49,6 +49,26 @@ workflow must match unless explicitly configured otherwise. Snapshots publish
 only on pushes to `main` or `release/X.Y`; releases require a matching annotated
 tag reachable from one of those branches. Other branch names are rejected.
 
+### Optional binary JAR assertions
+
+A caller that verifies particular binaries can pass
+`expected_jar_sha256: ${{ needs.verification.outputs.jar_hashes }}` under
+`with`. Supply a JSON object with unique artifact IDs drawn from `modules`
+and lowercase 64-digit SHA-256 values. Omission defaults to `{}` and preserves
+the usual publication checks. An empty string, unknown module, duplicate key
+or malformed digest fails validation.
+
+The builder compares each named binary JAR with the supplied digest before
+attestation, when checking the individual module and again before signing.
+Sources, docs, metadata and modules omitted from the map retain all standard
+checks. The caller owns the choice of required modules and the evidence for
+each digest. A caller requiring coverage should construct an explicit entry
+for every required module and fail if an output is missing. The builder
+accepts no additional commands and never runs verification code in a
+privileged job.
+
+### Staging
+
 The source needs a Gradle wrapper and one `version=...` line in
 `gradle.properties`. The fixed Java 17 build command is:
 
