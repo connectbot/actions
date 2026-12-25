@@ -73,8 +73,28 @@ def files_for(root, module, version, bundles=False):
     return [root / module / f"{module}-{version}{suffix}" for suffix in suffixes]
 
 
+def expected_jar_hashes():
+    """Treat the caller's optional assertion as data, never as paths or commands."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate module in expected_jar_sha256")
+        return result
+
+    hashes = json.loads(os.environ.get("PUBLICATION_EXPECTED_JAR_SHA256", "{}"), object_pairs_hook=unique)
+    if not isinstance(hashes, dict):
+        raise ValueError("Expected a JSON object for expected_jar_sha256")
+    for module, digest in hashes.items():
+        if module not in MODULES:
+            raise ValueError("Unknown module in expected_jar_sha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"Expected a lowercase SHA-256 digest for {module}")
+    return hashes
+
+
 def validate(root, version, bundles=False, modules=None):
     version_check(version)
+    hashes = expected_jar_hashes()
     expected = set()
     for module in MODULES if modules is None else modules:
         expected.add(root / module)
@@ -83,6 +103,10 @@ def validate(root, version, bundles=False, modules=None):
         for path in files:
             if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
                 raise ValueError(f"Missing, empty or unsafe publication file: {path}")
+        if module in hashes:
+            binary = root / module / f"{module}-{version}.jar"
+            if hashlib.sha256(binary.read_bytes()).hexdigest() != hashes[module]:
+                raise ValueError(f"Binary JAR SHA-256 mismatch for {module}")
         pom = ET.parse(root / module / f"{module}-{version}.pom").getroot()
         ns = {"m": "http://maven.apache.org/POM/4.0.0"}
         if [pom.findtext(f"m:{key}", namespaces=ns) for key in ("groupId", "artifactId", "version")] != [GROUP, module, version]:
@@ -349,6 +373,7 @@ def context(source):
     selected = os.environ["GITHUB_REF"].startswith("refs/tags/") or version.endswith("-SNAPSHOT")
     if selected:
         authorize(version)
+        expected_jar_hashes()
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         output.write(f"version={version}\npublish={str(selected).lower()}\n")
         output.write(f"modules={json.dumps(MODULES)}\n")
