@@ -87,6 +87,16 @@ class PublisherTests(unittest.TestCase):
         with patch.object(publisher.subprocess, "check_output", side_effect=responses):
             return publisher.ci_passed("source", SETTINGS)
 
+    def test_preflight_rename_requires_exactly_one_passing_job(self):
+        jobs = self.ci_jobs()
+        self.assertTrue(self.query_ci(jobs))
+        current = {"name": "Source provenance and workflow checks", "conclusion": "success"}
+        self.assertFalse(self.query_ci(jobs + [current]))
+        jobs[-1] = current
+        self.assertTrue(self.query_ci(jobs))
+        current["conclusion"] = "failure"
+        self.assertFalse(self.query_ci(jobs))
+
     def test_ci_admission_uses_build_steps_despite_maven_failure(self):
         jobs = self.ci_jobs()
         jobs[0].update(conclusion="failure", steps=[
