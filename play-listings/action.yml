@@ -31,9 +31,9 @@ runs:
       if: inputs.mode == 'publish'
       shell: bash
       run: |
-        head=$(git ls-remote --exit-code https://github.com/connectbot/assets.git refs/heads/master)
+        head=$(git ls-remote --exit-code https://github.com/connectbot/assets.git refs/heads/main)
         if [[ "${head%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
-          echo 'master changed since the preview. Start a new run.' >&2
+          echo 'main changed since the preview. Start a new run.' >&2
           exit 1
         fi
     - name: Check Play configuration
