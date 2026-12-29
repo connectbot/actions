@@ -1,0 +1,76 @@
+name: Google Play listing text
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Request an approved submission after preview
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && (vars.PLAY_LISTINGS_PROVIDER == '' || vars.PLAY_LISTINGS_SERVICE_ACCOUNT == ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: $/play-listings
+        with:
+          mode: validate
+      - if: github.event_name == 'push'
+        run: echo "::notice::Play preview disabled. Configure PLAY_LISTINGS_PROVIDER and PLAY_LISTINGS_SERVICE_ACCOUNT."
+
+  preview:
+    if: >-
+      github.repository == 'connectbot/assets' && github.repository_id == '33647103' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && vars.PLAY_LISTINGS_PROVIDER != '' && vars.PLAY_LISTINGS_SERVICE_ACCOUNT != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: play-listings-org-connectbot
+      cancel-in-progress: false
+    outputs:
+      plan: ${{ steps.preview.outputs.plan }}
+    steps:
+      - id: preview
+        uses: $/play-listings
+        with:
+          mode: preview
+          provider: ${{ vars.PLAY_LISTINGS_PROVIDER }}
+          account: ${{ vars.PLAY_LISTINGS_SERVICE_ACCOUNT }}
+
+  publish:
+    needs: preview
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && needs.preview.outputs.plan != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: play-listings
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    concurrency:
+      group: play-listings-org-connectbot
+      cancel-in-progress: false
+    steps:
+      - name: Require a protected publishing environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/connectbot/assets/environments/play-listings |
+            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+      - uses: $/play-listings
+        with:
+          mode: publish
+          approved-plan: ${{ needs.preview.outputs.plan }}
+          provider: ${{ vars.PLAY_LISTINGS_PROVIDER }}
+          account: ${{ vars.PLAY_LISTINGS_SERVICE_ACCOUNT }}
