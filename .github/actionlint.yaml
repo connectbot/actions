@@ -22,3 +22,7 @@ paths:
     ignore:
       # GitHub.com job.workflow_sha pins helpers to this reusable workflow revision.
       - 'property "workflow_sha" is not defined in object type'
+  .github/workflows/play-listings.yml:
+    ignore:
+      # Same-commit action references are newer than actionlint 1.7.12.
+      - 'specifying action "\$/play-listings" in invalid format'

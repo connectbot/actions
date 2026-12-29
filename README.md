@@ -6,6 +6,7 @@ Shared GitHub Actions for ConnectBot releases, versioned documentation, and revi
 | --- | --- | --- |
 | Releases | `prepare/`, `publish/`, `branch/`; reusable release workflows | Setup and usage below |
 | Android signing | `connectbot/actions/android-signer@REF` | [Android signer](android-signer/README.md) |
+| Google Play text | Reusable `play-listings.yml` workflow | [Publishing and setup](play-listings/README.md) |
 | SonarCloud analysis | Reusable `sonar-analysis.yml` workflow | [Fork-safe analysis](sonar/README.md) |
 | Maven publications | Reusable `publish-maven.yml` workflow | [Attested publication](publication/README.md) |
 | Documentation | `connectbot/actions/docs@REF` | [Documentation action](docs/README.md) |

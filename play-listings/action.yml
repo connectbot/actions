@@ -1,0 +1,64 @@
+name: ConnectBot Google Play text
+description: Validate, preview or apply the localized text for org.connectbot
+inputs:
+  mode:
+    description: validate, preview or publish
+    required: true
+  approved-plan:
+    description: Digest of the reviewed text changes
+    default: ''
+  provider:
+    description: Google workload identity provider resource name
+    default: ''
+  account:
+    description: Google Play service account email
+    default: ''
+outputs:
+  plan:
+    description: Digest of changed fields, empty when already in sync
+    value: ${{ steps.sync.outputs.plan }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        sparse-checkout: google-play/listings
+    - name: Validate localized files
+      shell: bash
+      run: python3 -I "$GITHUB_ACTION_PATH/listings.py" validate
+    - name: Check the approved revision is still current
+      if: inputs.mode == 'publish'
+      shell: bash
+      run: |
+        head=$(git ls-remote --exit-code https://github.com/connectbot/assets.git refs/heads/master)
+        if [[ "${head%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+          echo 'master changed since the preview. Start a new run.' >&2
+          exit 1
+        fi
+    - name: Check Play configuration
+      if: inputs.mode != 'validate' && (inputs.provider == '' || inputs.account == '')
+      shell: bash
+      run: |
+        echo 'Configure PLAY_LISTINGS_PROVIDER and PLAY_LISTINGS_SERVICE_ACCOUNT in assets.' >&2
+        exit 1
+    - name: Obtain short-lived Play credentials
+      if: inputs.mode != 'validate'
+      id: google
+      uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+      with:
+        workload_identity_provider: ${{ inputs.provider }}
+        service_account: ${{ inputs.account }}
+        token_format: access_token
+        access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+        create_credentials_file: false
+        export_environment_variables: false
+    - name: Compare or submit Google Play text
+      id: sync
+      if: inputs.mode != 'validate'
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        APPROVED_PLAN: ${{ inputs.approved-plan }}
+        GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+      run: python3 -I "$GITHUB_ACTION_PATH/listings.py" "$MODE"
