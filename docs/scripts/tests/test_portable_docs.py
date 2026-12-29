@@ -160,6 +160,13 @@ class PortableDocsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_config(self.repo, self.config_file())
 
+    def test_ci_aliases_must_be_distinct_job_names(self):
+        self.working_inputs()
+        for aliases in ('Old', [''], [None], ['Gate'], ['Build'], ['Old', 'Old']):
+            with self.subTest(aliases=aliases), self.assertRaises(ValueError):
+                self.config['ci'] = {'jobs': ['Build', {'name': 'Gate', 'aliases': aliases}]}
+                load_config(self.repo, self.config_file())
+
     def test_fingerprint_ignores_presentation_and_admission(self):
         self.working_inputs()
         before = build_fingerprint(self.repo, self.config)

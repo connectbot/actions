@@ -147,7 +147,8 @@ def ci_passed(commit, config):
     ]))
     jobs = [job for page in pages for job in page["jobs"]]
     for rule in rules["jobs"]:
-        matches = [job for job in jobs if job["name"] == rule["name"]]
+        names = {rule["name"], *rule.get("aliases", [])}
+        matches = [job for job in jobs if job["name"] in names]
         if len(matches) != 1:
             return False
         job = matches[0]

@@ -195,7 +195,12 @@ def load_config(repo, path):
     if ci:
         if not ci.get("workflow") or not ci.get("event") or not ci.get("jobs"):
             raise ValueError("ci requires workflow, event and jobs")
-        names = [job["name"] for job in ci["jobs"]]
+        names = []
+        for job in ci["jobs"]:
+            aliases = job.get("aliases", [])
+            if not isinstance(aliases, list) or not all(isinstance(a, str) and a.strip() for a in aliases):
+                raise ValueError("CI job aliases must be a list of nonempty names")
+            names.extend([job["name"], *aliases])
         if len(set(names)) != len(names):
             raise ValueError("Duplicate CI job rules")
         for job in ci["jobs"]:

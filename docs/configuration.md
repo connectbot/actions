@@ -99,6 +99,8 @@ Build fingerprints include build settings, declared repository and publisher inp
 
 Jobs can be strings, objects with `name`, or groups with `names` and a shared `fallback_steps` list. A fallback step string requires success; objects can specify `conclusions` and `optional`. Groups expand to the same independent job rules as the fully expanded form.
 
+For a renamed job, use `{"name": "Current name", "aliases": ["Previous name"]}` so earlier tags can still pass admission. Exactly one job must match across all names for that rule. Each name may belong to only one rule.
+
 Admission examines the latest configured event run for the exact commit. Every configured job must exist exactly once. A successful job passes. Otherwise a job can pass through its configured `fallback_steps`: each step has a `name`, allowed `conclusions`, and optional `optional: true` to permit absence. A running job does not pass fallback checks. Job names and verification policy are configuration, not publisher code.
 
 The Telnet config checks its aggregate gate. The SSH config checks each supported JDK's build verification and its workflow script gate, while allowing a later upload failure. Workflow-level setup and permissions remain in the calling repository's workflow.
