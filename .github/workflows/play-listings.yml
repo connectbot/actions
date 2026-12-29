@@ -27,7 +27,7 @@ jobs:
   preview:
     if: >-
       github.repository == 'connectbot/assets' && github.repository_id == '33647103' &&
-      github.ref == 'refs/heads/master' &&
+      github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && vars.PLAY_LISTINGS_PROVIDER != '' && vars.PLAY_LISTINGS_SERVICE_ACCOUNT != ''))
     runs-on: ubuntu-24.04

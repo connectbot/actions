@@ -10,8 +10,8 @@ loads the helper from that revision of `connectbot/actions`.
 | Event in assets | Result |
 | --- | --- |
 | Listing pull request | Validate files offline, without cloud credentials |
-| Listing push to master | Compare Git with Play and discard the temporary edit |
-| Manual run on master | Preview by default. Selecting **publish** also requests approval when changes exist |
+| Listing push to main | Compare Git with Play and discard the temporary edit |
+| Manual run on main | Preview by default. Selecting **publish** also requests approval when changes exist |
 
 Until both repository variables are configured, pushes only validate files.
 Each preview compares **all managed locales**. A directory under
@@ -25,10 +25,10 @@ graphics, release notes and tracks alone.
 ## 1. Set up GitHub
 
 In **connectbot/assets** settings, create the **play-listings** environment.
-Add required reviewers, restrict deployments to the `master` branch and disable
+Add required reviewers, restrict deployments to the `main` branch and disable
 administrator bypass. Enable prevention of self-review if another maintainer
 will approve. The workflow checks for a required reviewer rule before publishing.
-Protect master and require review of changes to the workflow pin.
+Protect main and require review of changes to the workflow pin.
 
 Use a dedicated Google service account for this integration. Both preview and
 publish use it, since reading listings requires opening a Play edit. The preview
@@ -69,9 +69,9 @@ project-wide IAM role or downloadable key.
 ```bash
 condition="assertion.repository_owner_id == '5605419' &&
   assertion.repository_id == '33647103' &&
-  assertion.ref == 'refs/heads/master' &&
+  assertion.ref == 'refs/heads/main' &&
   assertion.event_name in ['push', 'workflow_dispatch'] &&
-  assertion.workflow_ref == 'connectbot/assets/.github/workflows/play-listings.yml@refs/heads/master' &&
+  assertion.workflow_ref == 'connectbot/assets/.github/workflows/play-listings.yml@refs/heads/main' &&
   assertion.job_workflow_ref == 'connectbot/actions/.github/workflows/play-listings.yml@${SHA}' &&
   assertion.job_workflow_sha == '${SHA}'"
 
@@ -114,8 +114,8 @@ gh variable set PLAY_LISTINGS_PROVIDER --repo connectbot/assets --body "${POOL_P
 gh variable set PLAY_LISTINGS_SERVICE_ACCOUNT --repo connectbot/assets --body "$ACCOUNT"
 ```
 
-1. After the caller reaches master, open **Actions → Google Play listings → Run
-   workflow**. Choose master and leave **publish** unchecked. Inspect the job
+1. After the caller reaches main, open **Actions → Google Play listings → Run
+   workflow**. Choose main and leave **publish** unchecked. Inspect the job
    summary, especially any Play Console edits missing from Git.
 2. Coordinate with app release maintainers. Check **Publishing overview** for
    pending changes. Avoid publishing during a release or another Console edit.
@@ -123,7 +123,7 @@ gh variable set PLAY_LISTINGS_SERVICE_ACCOUNT --repo connectbot/assets --body "$
    committed elsewhere can invalidate this edit, and vice versa.
 3. Start a new manual run with **publish** checked. Review that run's preview
    before approving the environment. If there are no changes, approval is skipped.
-4. The job checks master and the proposed changes again, validates one edit,
+4. The job checks main and the proposed changes again, validates one edit,
    then [commits it](https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit)
    with `ERROR_IF_IN_REVIEW`. It stops if a review is underway. Check Publishing
    overview for review or managed publishing steps. Approval can submit changes
